@@ -10,6 +10,7 @@ import {
 
 interface LobbyScreenProps {
   connected: boolean;
+  serverUnreachable: boolean;
   room: RoomSnapshot | null;
   playerId: string;
   initialJoinCode: string;
@@ -24,6 +25,7 @@ interface LobbyScreenProps {
 
 export function LobbyScreen({
   connected,
+  serverUnreachable,
   room,
   playerId,
   initialJoinCode,
@@ -312,7 +314,11 @@ export function LobbyScreen({
             TAG ARENA
           </span>
           <div className="text-xs text-slate-400 whitespace-nowrap">
-            {connected ? 'Ready to Play' : 'Connecting...'}
+            {connected
+              ? 'Ready to Play'
+              : serverUnreachable
+                ? 'Game Server Offline'
+                : 'Connecting...'}
           </div>
         </div>
       </header>
@@ -351,6 +357,14 @@ export function LobbyScreen({
                   className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-500 transition-colors"
                 />
               </div>
+
+              {serverUnreachable && !connected && (
+                <div className="mt-4 px-4 py-3 rounded-lg bg-amber-950/60 border border-amber-500/40 text-xs text-amber-200 leading-relaxed">
+                  No multiplayer server is running at this URL. GitHub Pages only hosts static files—to
+                  connect two players, deploy this repo on a Node host like Render or Railway, or open
+                  the AI Studio Shared App link.
+                </div>
+              )}
 
               {errorMessage && (
                 <div className="mt-4 px-4 py-2.5 rounded-lg bg-rose-950/70 border border-rose-500/40 text-xs text-rose-200">

@@ -28,10 +28,26 @@ function getInitialJoinCode(): string {
   return (params.get('join') || '').trim().toUpperCase().slice(0, 5);
 }
 
+function getWebSocketUrl(): string {
+  const params = new URLSearchParams(window.location.search);
+  const queryServer = params.get('server')?.trim();
+  const envServer = (import.meta.env.VITE_WS_URL as string | undefined)?.trim();
+  const custom = queryServer || envServer;
+  if (custom) {
+    if (custom.startsWith('ws://') || custom.startsWith('wss://')) return custom;
+    if (custom.startsWith('https://')) return `${custom.replace('https://', 'wss://').replace(/\/$/, '')}/ws`;
+    if (custom.startsWith('http://')) return `${custom.replace('http://', 'ws://').replace(/\/$/, '')}/ws`;
+    return `wss://${custom.replace(/\/$/, '')}/ws`;
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws`;
+}
+
 export default function App() {
   const [playerId] = useState<string>(() => getOrCreatePlayerId());
   const [initialJoinCode] = useState<string>(() => getInitialJoinCode());
   const [connected, setConnected] = useState(false);
+  const [serverUnreachable, setServerUnreachable] = useState(false);
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [mySlot, setMySlot] = useState<0 | 1>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -39,6 +55,7 @@ export default function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const activeCodeRef = useRef<string | null>(sessionStorage.getItem('tag_arena_room_code'));
   const reconnectTimerRef = useRef<number | null>(null);
+  const failedAttemptsRef = useRef<number>(0);
 
   const sendMessage = useCallback((msg: ClientMessage) => {
     const ws = wsRef.current;
@@ -52,13 +69,20 @@ export default function App() {
 
     const connect = () => {
       if (unmounted) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
-      const ws = new WebSocket(wsUrl);
+      const wsUrl = getWebSocketUrl();
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch {
+        setServerUnreachable(true);
+        return;
+      }
       wsRef.current = ws;
 
       ws.onopen = () => {
         if (unmounted) return;
+        failedAttemptsRef.current = 0;
+        setServerUnreachable(false);
         setConnected(true);
         const savedCode = activeCodeRef.current;
         if (savedCode) {
@@ -107,7 +131,11 @@ export default function App() {
         if (unmounted) return;
         setConnected(false);
         wsRef.current = null;
-        reconnectTimerRef.current = window.setTimeout(connect, 1200);
+        failedAttemptsRef.current += 1;
+        if (failedAttemptsRef.current >= 2) {
+          setServerUnreachable(true);
+        }
+        reconnectTimerRef.current = window.setTimeout(connect, 1500);
       };
     };
 
@@ -182,6 +210,7 @@ export default function App() {
   return (
     <LobbyScreen
       connected={connected}
+      serverUnreachable={serverUnreachable}
       room={room}
       playerId={playerId}
       initialJoinCode={initialJoinCode}

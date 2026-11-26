@@ -1,0 +1,6 @@
+{
+  "name": "Tag Arena",
+  "description": "Real-time 1v1 multiplayer PvP Tag sport game with lobby codes, 5 rounds of 20 seconds, and competitive parkour arenas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
